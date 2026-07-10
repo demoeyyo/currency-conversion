@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exchange Board — Currency Converter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board-bg:#1b2430;
+    --board-bg-deep:#141b25;
+    --flap:#212c3a;
+    --flap-edge:#0e141c;
+    --amber:#f2b84b;
+    --amber-dim:#a67a2e;
+    --paper:#edeef0;
+    --paper-dim:#8b93a1;
+    --teal:#4fd1c5;
+    --red:#e5675f;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #24304022, transparent),
+      var(--board-bg-deep);
+    font-family:'Inter',sans-serif;
+    color:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+  .board{
+    width:100%;
+    max-width:640px;
+    background:linear-gradient(180deg,var(--board-bg),var(--board-bg-deep));
+    border-radius:18px;
+    padding:28px 24px 24px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .board-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:22px;
+    padding-bottom:16px;
+    border-bottom:1px dashed rgba(237,238,240,.15);
+  }
+  .board-head h1{
+    font-family:'Space Mono',monospace;
+    font-size:15px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    margin:0;
+    color:var(--amber);
+  }
+  .board-head .status{
+    font-size:11px;
+    font-family:'Space Mono',monospace;
+    color:var(--paper-dim);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal);}
+  .dot.stale{background:var(--red);box-shadow:0 0 8px var(--red);}
+
+  .rows{display:flex;flex-direction:column;gap:14px;}
+  .row{
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:14px;
+    align-items:center;
+  }
+  .field-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--paper-dim);
+    margin-bottom:6px;
+    display:block;
+  }
+  .amount-input{
+    width:100%;
+    background:var(--flap);
+    border:1px solid var(--flap-edge);
+    border-radius:var(--radius);
+    padding:14px 14px;
+    font-family:'Space Mono',monospace;
+    font-size:22px;
+    color:var(--amber);
+    outline:none;
+    transition:box-shadow .15s ease, border-color .15s ease;
+  }
+  .amount-input:focus{
+    border-color:var(--amber-dim);
+    box-shadow:0 0 0 3px rgba(242,184,75,.15);
+  }
+  select.currency-select{
+    background:var(--flap);
+    border:1px solid var(--flap-edge);
+    border-radius:var(--radius);
+    color:var(--paper);
+    font-family:'Space Mono',monospace;
+    font-size:14px;
+    padding:14px 10px;
+    outline:none;
+    min-width:110px;
+    appearance:none;
+    -webkit-appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--paper-dim) 50%),linear-gradient(135deg,var(--paper-dim) 50%,transparent 50%);
+    background-position:calc(100% - 16px) calc(50% - 3px), calc(100% - 11px) calc(50% - 3px);
+    background-size:5px 5px,5px 5px;
+    background-repeat:no-repeat;
+    cursor:pointer;
+  }
+
+  .swap-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin:2px 0;
+  }
+  .swap-btn{
+    width:38px;height:38px;
+    border-radius:50%;
+    border:1px solid rgba(237,238,240,.15);
+    background:var(--board-bg-deep);
+    color:var(--teal);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    transition:transform .25s ease, background .15s ease;
+  }
+  .swap-btn:hover{background:#0a1017;}
+  .swap-btn.spin{transform:rotate(180deg);}
+
+  .result-panel{
+    margin-top:22px;
+    background:var(--board-bg-deep);
+    border-radius:14px;
+    padding:20px;
+    border:1px solid rgba(255,255,255,.05);
+  }
+  .result-label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.12em;
+    color:var(--paper-dim);
+    margin-bottom:10px;
+  }
+  .flap-track{
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+  }
+  .flap{
+    position:relative;
+    background:var(--flap);
+    border-radius:5px;
+    width:34px;
+    height:48px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Space Mono',monospace;
+    font-size:26px;
+    color:var(--amber);
+    overflow:hidden;
+    box-shadow:inset 0 0 0 1px var(--flap-edge);
+  }
+  .flap::after{
+    content:'';
+    position:absolute;
+    left:0;right:0;top:50%;
+    height:1px;
+    background:rgba(0,0,0,.55);
+  }
+  .flap.punct{
+    width:16px;
+    background:transparent;
+    color:var(--paper-dim);
+    box-shadow:none;
+    font-size:22px;
+  }
+  .flap.sym{
+    width:auto;
+    padding:0 8px;
+    background:transparent;
+    box-shadow:none;
+    color:var(--teal);
+    font-size:22px;
+  }
+  .flap.flip{ animation:flipDown .32s ease; }
+  @keyframes flipDown{
+    0%{transform:rotateX(0deg);}
+    45%{transform:rotateX(-90deg);}
+    55%{transform:rotateX(-90deg);}
+    100%{transform:rotateX(0deg);}
+  }
+
+  .rate-line{
+    margin-top:14px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+    color:var(--paper-dim);
+  }
+
+  .controls{
+    margin-top:20px;
+    display:grid;
+    grid-template-columns:1fr auto auto;
+    gap:10px;
+    align-items:end;
+  }
+  .rate-input-wrap label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--paper-dim);
+    display:block;
+    margin-bottom:6px;
+  }
+  .rate-input{
+    width:100%;
+    background:var(--flap);
+    border:1px solid var(--flap-edge);
+    border-radius:var(--radius);
+    padding:11px 12px;
+    font-family:'Space Mono',monospace;
+    font-size:13px;
+    color:var(--paper);
+    outline:none;
+  }
+  .rate-input:focus{border-color:var(--amber-dim);}
+  button.action{
+    border:none;
+    border-radius:var(--radius);
+    padding:11px 14px;
+    font-family:'Space Mono',monospace;
+    font-size:12px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  button.action:active{transform:translateY(1px);}
+  .btn-fetch{background:var(--teal);color:#0e2624;}
+  .btn-fetch:hover{filter:brightness(1.08);}
+  .btn-fetch:disabled{opacity:.5;cursor:default;}
+  .btn-fetch.err{background:var(--red);color:#2c0f0d;}
+
+  .footnote{
+    margin-top:16px;
+    font-size:11px;
+    color:var(--paper-dim);
+    text-align:center;
+  }
+
+  @media (max-width:480px){
+    .board{padding:20px 16px 18px;}
+    .amount-input{font-size:18px;}
+    .flap{width:26px;height:38px;font-size:19px;}
+    .flap.punct{width:12px;font-size:16px;}
+    .flap.sym{font-size:17px;padding:0 6px;}
+    .controls{grid-template-columns:1fr;}
+    select.currency-select{min-width:0;}
+  }
+</style>
+</head>
+<body>
+
+<div class="board">
+  <div class="board-head">
+    <h1>Exchange Board</h1>
+    <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">rate set manually</span></div>
+  </div>
+
+  <div class="rows">
+    <div class="row">
+      <div>
+        <label class="field-label" for="amountInput">Amount</label>
+        <input class="amount-input" id="amountInput" type="number" value="1" min="0" step="any" inputmode="decimal">
+      </div>
+      <div>
+        <label class="field-label" for="fromSelect">From</label>
+        <select class="currency-select" id="fromSelect"></select>
+      </div>
+    </div>
+
+    <div class="swap-row">
+      <button class="swap-btn" id="swapBtn" title="Swap currencies" aria-label="Swap currencies">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5-5 5 5"/><path d="M12 5v14"/></svg>
+      </button>
+    </div>
+
+    <div class="row">
+      <div></div>
+      <div>
+        <label class="field-label" for="toSelect">To</label>
+        <select class="currency-select" id="toSelect"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-panel">
+    <div class="result-label">Converted amount</div>
+    <div class="flap-track" id="flapTrack"></div>
+    <div class="rate-line" id="rateLine">1.0000 = 1.0000</div>
+  </div>
+
+  <div class="controls">
+    <div class="rate-input-wrap">
+      <label for="rateInput">Manual rate override (1 unit of "From" = ?)</label>
+      <input class="rate-input" id="rateInput" type="number" value="1" min="0" step="any" inputmode="decimal">
+    </div>
+    <button class="action btn-fetch" id="applyBtn">Apply</button>
+    <button class="action btn-fetch" id="fetchBtn">Fetch Live</button>
+  </div>
+
+  <div class="footnote">Live rates via exchangerate-api.com · edit the rate field anytime to override</div>
+</div>
+
+<script>
+(function(){
+  const currencies = {
+    USD:'US Dollar', EUR:'Euro', GBP:'British Pound', NGN:'Nigerian Naira',
+    CAD:'Canadian Dollar', AUD:'Australian Dollar', JPY:'Japanese Yen',
+    INR:'Indian Rupee', ZAR:'South African Rand', GHS:'Ghanaian Cedi',
+    KES:'Kenyan Shilling', CNY:'Chinese Yuan', AED:'UAE Dirham',
+    CHF:'Swiss Franc', BRL:'Brazilian Real', MXN:'Mexican Peso',
+    SGD:'Singapore Dollar', SEK:'Swedish Krona', NOK:'Norwegian Krone'
+  };
+  const symbols = {
+    USD:'$', EUR:'€', GBP:'£', NGN:'₦', CAD:'CA$', AUD:'A$', JPY:'¥',
+    INR:'₹', ZAR:'R', GHS:'GH₵', KES:'KSh', CNY:'¥', AED:'AED ',
+    CHF:'CHF ', BRL:'R$', MXN:'MX$', SGD:'S$', SEK:'kr', NOK:'kr'
+  };
+
+  const fromSelect = document.getElementById('fromSelect');
+  const toSelect = document.getElementById('toSelect');
+  const amountInput = document.getElementById('amountInput');
+  const rateInput = document.getElementById('rateInput');
+  const applyBtn = document.getElementById('applyBtn');
+  const fetchBtn = document.getElementById('fetchBtn');
+  const swapBtn = document.getElementById('swapBtn');
+  const flapTrack = document.getElementById('flapTrack');
+  const rateLine = document.getElementById('rateLine');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  function populateSelects(){
+    Object.keys(currencies).forEach(code=>{
+      const label = `${code} — ${currencies[code]}`;
+      const o1 = document.createElement('option'); o1.value=code; o1.textContent=label;
+      const o2 = document.createElement('option'); o2.value=code; o2.textContent=label;
+      fromSelect.appendChild(o1); toSelect.appendChild(o2);
+    });
+    fromSelect.value = 'USD';
+    toSelect.value = 'NGN';
+  }
+  populateSelects();
+
+  let lastRendered = '';
+
+  function symbolFor(code){ return symbols[code] || code + ' '; }
+
+  function renderFlaps(text){
+    const chars = text.split('');
+    const existing = Array.from(flapTrack.children);
+
+    if (existing.length !== chars.length){
+      flapTrack.innerHTML = '';
+      chars.forEach(ch=>{
+        flapTrack.appendChild(makeFlap(ch));
+      });
+    } else {
+      chars.forEach((ch, i)=>{
+        const el = existing[i];
+        const prevCh = el.dataset.ch;
+        el.dataset.ch = ch;
+        setFlapContent(el, ch);
+        if (prevCh !== ch){
+          el.classList.remove('flip');
+          void el.offsetWidth;
+          el.classList.add('flip');
+        }
+      });
+    }
+  }
+
+  function setFlapContent(el, ch){
+    el.textContent = ch;
+    el.className = 'flap';
+    if (/[0-9]/.test(ch)) { /* digit, default style */ }
+    else if (ch === '.' || ch === ',') el.classList.add('punct');
+    else el.classList.add('sym');
+  }
+
+  function makeFlap(ch){
+    const el = document.createElement('div');
+    el.dataset.ch = ch;
+    setFlapContent(el, ch);
+    return el;
+  }
+
+  function formatConverted(amount, toCode){
+    const val = (parseFloat(amount) || 0);
+    const formatted = val.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+    return symbolFor(toCode) + formatted;
+  }
+
+  function convertAndRender(){
+    const amount = parseFloat(amountInput.value) || 0;
+    const from = fromSelect.value;
+    const to = toSelect.value;
+    const rate = parseFloat(rateInput.value) || 0;
+
+    const converted = amount * rate;
+    const display = formatConverted(converted, to);
+
+    if (display !== lastRendered){
+      renderFlaps(display);
+      lastRendered = display;
+    }
+
+    rateLine.textContent = `1 ${from} = ${rate.toLocaleString('en-US',{maximumFractionDigits:6})} ${to}`;
+  }
+
+  function markManual(){
+    statusDot.classList.add('stale');
+    statusText.textContent = 'rate set manually';
+  }
+  function markLive(){
+    statusDot.classList.remove('stale');
+    statusText.textContent = 'live rate applied';
+  }
+
+  amountInput.addEventListener('input', convertAndRender);
+
+  applyBtn.addEventListener('click', function(){
+    const rate = parseFloat(rateInput.value);
+    if (!rate || rate <= 0){
+      rateInput.style.borderColor = 'var(--red)';
+      setTimeout(()=>{ rateInput.style.borderColor = ''; }, 900);
+      return;
+    }
+    markManual();
+    convertAndRender();
+  });
+
+  [fromSelect, toSelect].forEach(sel=>{
+    sel.addEventListener('change', function(){
+      if (fromSelect.value === toSelect.value){
+        rateInput.value = 1;
+        markManual();
+      }
+      convertAndRender();
+    });
+  });
+
+  swapBtn.addEventListener('click', function(){
+    swapBtn.classList.add('spin');
+    setTimeout(()=> swapBtn.classList.remove('spin'), 260);
+
+    const f = fromSelect.value, t = toSelect.value;
+    fromSelect.value = t; toSelect.value = f;
+
+    const r = parseFloat(rateInput.value) || 1;
+    rateInput.value = r > 0 ? (1 / r).toFixed(6) : 1;
+    markManual();
+    convertAndRender();
+  });
+
+  fetchBtn.addEventListener('click', function(){
+    const from = fromSelect.value;
+    const to = toSelect.value;
+
+    if (from === to){
+      rateInput.value = 1;
+      markManual();
+      convertAndRender();
+      return;
+    }
+
+    const original = fetchBtn.textContent;
+    fetchBtn.disabled = true;
+    fetchBtn.textContent = 'Fetching…';
+    fetchBtn.classList.remove('err');
+
+    fetch(`https://api.exchangerate-api.com/v4/latest/${from}`)
+      .then(r => r.json())
+      .then(data => {
+        const rate = data.rates && data.rates[to];
+        if (rate){
+          rateInput.value = rate;
+          markLive();
+          convertAndRender();
+        } else {
+          throw new Error('rate not found');
+        }
+      })
+      .catch(() => {
+        fetchBtn.classList.add('err');
+        fetchBtn.textContent = 'Try again';
+        setTimeout(()=>{ fetchBtn.classList.remove('err'); fetchBtn.textContent = original; }, 1800);
+      })
+      .finally(() => {
+        fetchBtn.disabled = false;
+        if (!fetchBtn.classList.contains('err')) fetchBtn.textContent = original;
+      });
+  });
+
+  convertAndRender();
+})();
+</script>
+
+</body>
+</html>

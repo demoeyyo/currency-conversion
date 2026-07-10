@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Currency Converter</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .converter {
+      background: white;
+      padding: 30px;
+      border-radius: 16px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+      width: 100%;
+      max-width: 420px;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 25px;
+      color: #333;
+    }
+    .input-group {
+      margin-bottom: 20px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #555;
+    }
+    input, select {
+      width: 100%;
+      padding: 14px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    .swap {
+      text-align: center;
+      margin: 10px 0;
+      cursor: pointer;
+      font-size: 20px;
+      color: #667eea;
+    }
+    .result {
+      margin-top: 20px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 1.4em;
+      font-weight: bold;
+      min-height: 60px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover {
+      background: #5a67d8;
+    }
+    .loading {
+      opacity: 0.6;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="converter">
+  <h2>💱 Currency Converter</h2>
+
+  <div class="input-group">
+    <label>Amount</label>
+    <input type="number" id="amount" value="1" step="0.01">
+  </div>
+
+  <div class="input-group">
+    <label>From</label>
+    <select id="from"></select>
+  </div>
+
+  <div class="swap" onclick="swapCurrencies()">⇄</div>
+
+  <div class="input-group">
+    <label>To</label>
+    <select id="to"></select>
+  </div>
+
+  <button onclick="convertCurrency()">Convert</button>
+
+  <div class="result" id="result">—</div>
+</div>
+
+<script>
+// Popular currencies
+const currencies = {
+  "NGN": "🇳🇬 Nigerian Naira",
+  "USD": "🇺🇸 US Dollar",
+  "EUR": "🇪🇺 Euro",
+  "GBP": "🇬🇧 British Pound",
+  "CAD": "🇨🇦 Canadian Dollar",
+  "GHS": "🇬🇭 Ghanaian Cedi",
+  "ZAR": "🇿🇦 South African Rand",
+  "KES": "🇰🇪 Kenyan Shilling",
+  "XOF": "🇨🇮 West African CFA Franc"
+};
+
+let rates = {};
+
+// Populate select options
+function populateCurrencies() {
+  const from = document.getElementById('from');
+  const to = document.getElementById('to');
+
+  Object.keys(currencies).forEach(code => {
+    const option1 = new Option(currencies[code], code);
+    const option2 = new Option(currencies[code], code);
+    from.add(option1);
+    to.add(option2);
+  });
+
+  from.value = "NGN";
+  to.value = "USD";
+}
+
+// Fetch real exchange rates (Free API)
+async function getExchangeRates() {
+  try {
+    const res = await fetch('https://api.exchangerate-api.com/v4/latest/NGN');
+    const data = await res.json();
+    rates = data.rates;
+  } catch (e) {
+    console.log("Using fallback rates");
+    rates = { "USD": 0.00062, "EUR": 0.00057, "GBP": 0.00048, "NGN": 1 };
+  }
+}
+
+async function convertCurrency() {
+  const amount = parseFloat(document.getElementById('amount').value);
+  const from = document.getElementById('from').value;
+  const to = document.getElementById('to').value;
+  const resultDiv = document.getElementById('result');
+
+  if (!amount || !from || !to) return;
+
+  resultDiv.classList.add('loading');
+  resultDiv.textContent = "Converting...";
+
+  await getExchangeRates();
+
+  let converted;
+  if (from === "NGN") {
+    converted = amount * (rates[to] || 1);
+  } else {
+    // Convert via NGN as base
+    const inNGN = amount / (rates[from] || 1);
+    converted = inNGN * (rates[to] || 1);
+  }
+
+  resultDiv.classList.remove('loading');
+  resultDiv.innerHTML = `
+    ${amount.toLocaleString()} ${from} = <br>
+    <strong>${converted.toFixed(2)} ${to}</strong>
+  `;
+}
+
+function swapCurrencies() {
+  const from = document.getElementById('from');
+  const to = document.getElementById('to');
+  [from.value, to.value] = [to.value, from.value];
+  convertCurrency();
+}
+
+// Initialize
+window.onload = () => {
+  populateCurrencies();
+  getExchangeRates();
+};
+</script>
+
+</body>
+</html>
